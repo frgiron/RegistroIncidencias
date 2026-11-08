@@ -84,6 +84,7 @@ fun RegistroIncidenciasApp() {
     // 1. Estados para capturar el texto del usuario
     var titulo by rememberSaveable { mutableStateOf("") }
     var descripcion by rememberSaveable { mutableStateOf("") }
+    //cambio semana15 usando rememberSaveable
 
     // Nuevo estado para la interacción táctil (Prioridad)
     var prioridadSeleccionada by rememberSaveable { mutableStateOf("Media") }
