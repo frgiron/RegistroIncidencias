@@ -51,8 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.room.Room
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -63,7 +65,10 @@ class MainActivity : ComponentActivity() {
         Log.d(tag,"onCreate")
         setContent {
             RegistroIncidenciasTheme {
-                RegistroIncidenciasApp()
+                val context = LocalContext.current
+                val db = remember { Room.databaseBuilder(context, AppDatabase::class.java, "incidencias.db").build() }
+                val vm: IncidenciaViewModel = viewModel(factory = IncidenciaViewModel.Factory(db.incidenciaDao()))
+                RegistroIncidenciasApp(vm = vm)
             }
         }
     }
@@ -92,7 +97,7 @@ class MainActivity : ComponentActivity() {
 
 // Semana 16: Contenedor de estado sencillo para la pantalla
 class IncidenciaViewModel(
-    private val dao: IncidenciaDao
+    private val dao: IncidenciaDao? = null
 ) : ViewModel() {
     var titulo by mutableStateOf("")
         private set
@@ -100,7 +105,7 @@ class IncidenciaViewModel(
     var prioridad by mutableStateOf("Media")
         private set
     val incidenciasGuardadas: StateFlow<List<IncidenciaEntity>> =
-        dao.obtenerIncidencias()
+        (dao?.obtenerIncidencias() ?: flowOf(emptyList()))
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),
@@ -119,39 +124,38 @@ class IncidenciaViewModel(
         titulo = ""
         prioridad = "Media"
     }
-}
 
-fun guardarIncidencia(descripcion: String, onResultado: (Boolean, String) -> Unit) {
-    if (titulo.isBlank() || descripcion.isBlank()) {
-        onResultado(false, "Error: Por favor completa todos los campos.")
-        return
-    }
-
-    val tituloActual = titulo
-    val prioridadActual = prioridad
-
-    viewModelScope.launch {
-        dao.insertarIncidencia(
-            IncidenciaEntity(
-                titulo = tituloActual.trim(),
-                descripcion = descripcion.trim(),
-                prioridad = prioridadActual
-            )
-        )
-        limpiarFormulario()
-        onResultado(true, "¡Reporte guardado en Room ($prioridadActual)!")
-    }
-}
-
-companion object {
-    fun Factory(dao: IncidenciaDao): ViewModelProvider.Factory =
-        object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return IncidenciaViewModel(dao) as T
-            }
+    fun guardarIncidencia(descripcion: String, onResultado: (Boolean, String) -> Unit) {
+        if (titulo.isBlank() || descripcion.isBlank()) {
+            onResultado(false, "Error: Por favor completa todos los campos.")
+            return
         }
-}
+
+        val tituloActual = titulo
+        val prioridadActual = prioridad
+
+        viewModelScope.launch {
+            dao?.insertarIncidencia(
+                IncidenciaEntity(
+                    titulo = tituloActual.trim(),
+                    descripcion = descripcion.trim(),
+                    prioridad = prioridadActual
+                )
+            )
+            limpiarFormulario()
+            onResultado(true, "¡Reporte guardado en Room ($prioridadActual)!")
+        }
+    }
+
+    companion object {
+        fun Factory(dao: IncidenciaDao): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return IncidenciaViewModel(dao) as T
+                }
+            }
+    }
 }
 
 
@@ -319,17 +323,12 @@ fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
         // 3. Botón principal con lógica de validación
         Button(
             onClick = {
-                if (vm.titulo.isBlank() || descripcion.isBlank()) {
-                    // Estado de error: Campos vacíos
-                    mensajeRetroalimentacion = "Error: Por favor completa todos los campos."
-                    esError = true
-                } else {
-                    // Estado de éxito
-                    mensajeRetroalimentacion = "¡Reporte registrado exitosamente"
-                    esError = false
-
-                    vm.limpiarFormulario()
-                    descripcion = ""
+                vm.guardarIncidencia(descripcion) { exito, msg ->
+                    mensajeRetroalimentacion = msg
+                    esError = !exito
+                    if (exito) {
+                        descripcion = ""
+                    }
                 }
             },
             modifier = Modifier.fillMaxWidth()
