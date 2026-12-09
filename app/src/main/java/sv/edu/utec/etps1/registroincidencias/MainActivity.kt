@@ -44,6 +44,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import android.util.Log
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+
 
 class MainActivity : ComponentActivity() {
     private val tag = "TPIS1_LIFECYCLE"
@@ -79,8 +83,30 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+// Semana 16: Contenedor de estado sencillo para la pantalla
+class IncidenciaViewModel : ViewModel() {
+    var titulo by mutableStateOf("")
+        private set
+
+    var prioridad by mutableStateOf("Media")
+        private set
+
+    fun actualizarTitulo(nuevoTitulo: String) {
+        titulo = nuevoTitulo
+    }
+
+    fun actualizarPrioridad(nuevaPrioridad: String) {
+        prioridad = nuevaPrioridad
+    }
+
+    fun limpiarFormulario() {
+        titulo = ""
+        prioridad = "Media"
+    }
+}
+
 @Composable
-fun RegistroIncidenciasApp() {
+fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
     // 1. Estados para capturar el texto del usuario
     var titulo by rememberSaveable { mutableStateOf("") }
     var descripcion by rememberSaveable { mutableStateOf("") }
@@ -141,8 +167,8 @@ fun RegistroIncidenciasApp() {
 
         // Campo para el título
         OutlinedTextField(
-            value = titulo,
-            onValueChange = { titulo = it },
+            value = vm.titulo,
+            onValueChange = vm::actualizarTitulo,
             label = { Text("Título del reporte") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
@@ -182,16 +208,16 @@ fun RegistroIncidenciasApp() {
                     modifier = Modifier
                         .weight(1f)
                         .padding(horizontal = 4.dp)
-                        .clickable { prioridadSeleccionada = prioridad }, // Interacción táctil de alto nivel[cite: 1]
+                        .clickable { vm.actualizarPrioridad(opcionPrioridad) }, // Interacción táctil de alto nivel[cite: 1]
                     colors = CardDefaults.cardColors(
-                        containerColor = if (prioridadSeleccionada == prioridad)
+                        containerColor = if (vm.prioridad == opcionPrioridad)
                             MaterialTheme.colorScheme.primaryContainer
                         else
                             MaterialTheme.colorScheme.surfaceVariant
                     )
                 ) {
                     Text(
-                        text = prioridad,
+                        text = opcionPrioridad,
                         modifier = Modifier
                             .padding(vertical = 12.dp)
                             .align(Alignment.CenterHorizontally),
@@ -243,7 +269,7 @@ fun RegistroIncidenciasApp() {
         // 3. Botón principal con lógica de validación
         Button(
             onClick = {
-                if (titulo.isBlank() || descripcion.isBlank()) {
+                if (vm.titulo.isBlank() || descripcion.isBlank()) {
                     // Estado de error: Campos vacíos
                     mensajeRetroalimentacion = "Error: Por favor completa todos los campos."
                     esError = true
@@ -252,7 +278,7 @@ fun RegistroIncidenciasApp() {
                     mensajeRetroalimentacion = "¡Reporte registrado exitosamente"
                     esError = false
 
-                    titulo = ""
+                    vm.limpiarFormulario()
                     descripcion = ""
                 }
             },
@@ -284,6 +310,6 @@ fun RegistroIncidenciasApp() {
 @Composable
 fun RegistroIncidenciasPreview() {
     RegistroIncidenciasTheme {
-        RegistroIncidenciasApp()
+        RegistroIncidenciasApp(vm = IncidenciaViewModel())
     }
 }
