@@ -46,8 +46,16 @@ import android.util.Log
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
-
-
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val tag = "TPIS1_LIFECYCLE"
@@ -84,12 +92,21 @@ class MainActivity : ComponentActivity() {
 }
 
 // Semana 16: Contenedor de estado sencillo para la pantalla
-class IncidenciaViewModel : ViewModel() {
+class IncidenciaViewModel(
+    private val dao: IncidenciaDao
+) : ViewModel() {
     var titulo by mutableStateOf("")
         private set
 
     var prioridad by mutableStateOf("Media")
         private set
+    val incidenciasGuardadas: StateFlow<List<IncidenciaEntity>> =
+        dao.obtenerIncidencias()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList()
+            )
 
     fun actualizarTitulo(nuevoTitulo: String) {
         titulo = nuevoTitulo
@@ -104,6 +121,40 @@ class IncidenciaViewModel : ViewModel() {
         prioridad = "Media"
     }
 }
+
+fun guardarIncidencia(descripcion: String, onResultado: (Boolean, String) -> Unit) {
+    if (titulo.isBlank() || descripcion.isBlank()) {
+        onResultado(false, "Error: Por favor completa todos los campos.")
+        return
+    }
+
+    val tituloActual = titulo
+    val prioridadActual = prioridad
+
+    viewModelScope.launch {
+        dao.insertarIncidencia(
+            IncidenciaEntity(
+                titulo = tituloActual.trim(),
+                descripcion = descripcion.trim(),
+                prioridad = prioridadActual
+            )
+        )
+        limpiarFormulario()
+        onResultado(true, "¡Reporte guardado en Room ($prioridadActual)!")
+    }
+}
+
+companion object {
+    fun Factory(dao: IncidenciaDao): ViewModelProvider.Factory =
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return IncidenciaViewModel(dao) as T
+            }
+        }
+}
+}
+
 
 @Composable
 fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
