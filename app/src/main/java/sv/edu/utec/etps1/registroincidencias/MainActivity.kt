@@ -208,16 +208,16 @@ fun RegistroIncidenciasApp(vm: IncidenciaViewModel = viewModel()) {
                     modifier = Modifier
                         .weight(1f)
                         .padding(horizontal = 4.dp)
-                        .clickable { vm.actualizarPrioridad(opcionPrioridad) }, // Interacción táctil de alto nivel[cite: 1]
+                        .clickable { vm.actualizarPrioridad(prioridad) }, // Interacción táctil de alto nivel[cite: 1]
                     colors = CardDefaults.cardColors(
-                        containerColor = if (vm.prioridad == opcionPrioridad)
+                        containerColor = if (vm.prioridad == prioridad)
                             MaterialTheme.colorScheme.primaryContainer
                         else
                             MaterialTheme.colorScheme.surfaceVariant
                     )
                 ) {
                     Text(
-                        text = opcionPrioridad,
+                        text = prioridad,
                         modifier = Modifier
                             .padding(vertical = 12.dp)
                             .align(Alignment.CenterHorizontally),
